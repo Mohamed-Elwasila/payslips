@@ -8,9 +8,19 @@ Extract and track earnings from Deliveroo self-billing invoice PDFs.
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # edit credentials if needed
-docker compose up -d         # start PostgreSQL
+cp .env.example .env        # then set POSTGRES_PASSWORD
+mkdir -p data                # create it yourself so Docker does not create it as root
+docker compose up -d         # start PostgreSQL and the dashboard
 ```
+
+The dashboard is at http://localhost:8501. Both ports are published on
+`127.0.0.1` only, because the dashboard has no login. To open it from another
+device, use an SSH tunnel: `ssh -L 8501:localhost:8501 user@server`.
+
+**Changing the password later:** PostgreSQL only reads `POSTGRES_PASSWORD` when
+its volume is first created. For an existing database, run
+`docker compose exec db psql -U payslips -c '\password'`, then put the same
+password in `.env` and run `docker compose up -d`.
 
 For Gmail auto-fetch: enable the Gmail API in
 [Google Cloud Console](https://console.cloud.google.com/), create an OAuth2
@@ -37,6 +47,8 @@ it stays fast once caught up. Swap in the cron script instead if you'd
 rather not deal with systemd.
 
 ## Dashboard
+
+Docker Compose runs it for you. To run it without Docker:
 
 ```bash
 streamlit run src/dashboard.py

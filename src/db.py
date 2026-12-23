@@ -24,16 +24,32 @@ from sqlalchemy import (
     create_engine,
     func,
 )
+from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker, selectinload
 
 load_dotenv()
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://payslips:payslips_dev@localhost:5432/payslips",
-)
 
-engine = create_engine(DATABASE_URL)
+
+def build_database_url(env=os.environ) -> URL:
+    """Return DATABASE_URL if set, otherwise build it from the POSTGRES_* variables.
+
+    Docker Compose reads the same variables from .env, so the password only
+    has to be changed in one place.
+    """
+    if env.get("DATABASE_URL"):
+        return make_url(env["DATABASE_URL"])
+    return URL.create(
+        "postgresql",
+        username=env.get("POSTGRES_USER") or "payslips",
+        password=env.get("POSTGRES_PASSWORD") or None,
+        host=env.get("POSTGRES_HOST") or "localhost",
+        port=int(env.get("POSTGRES_PORT") or 5432),
+        database=env.get("POSTGRES_DB") or "payslips",
+    )
+
+
+engine = create_engine(build_database_url())
 SessionLocal = sessionmaker(bind=engine)
 Base = declarative_base()
 

@@ -5,25 +5,35 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-payslips}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-payslips_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-payslips}
+    # 127.0.0.1 = reachable from this machine only, not from the network
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-  
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   app:
     build: .
     container_name: payslips-app
-    restart: always
+    restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-payslips}:${POSTGRES_PASSWORD:-payslips_dev}@db:5432/${POSTGRES_DB:-payslips}
+      POSTGRES_HOST: db
+      POSTGRES_USER: ${POSTGRES_USER:-payslips}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-payslips}
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     volumes:
       - ./data:/app/data
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:
