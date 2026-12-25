@@ -28,6 +28,12 @@ CREDENTIALS_FILE = os.getenv("GMAIL_CREDENTIALS_FILE", "credentials.json")
 TOKEN_FILE = os.getenv("GMAIL_TOKEN_FILE", "token.json")
 
 
+def _save_token(content: str) -> None:
+    with open(TOKEN_FILE, "w", opener=lambda path, flags: os.open(path, flags, 0o600)) as token:
+        os.chmod(TOKEN_FILE, 0o600)
+        token.write(content)
+
+
 def get_gmail_service():
     """Authenticate and return a Gmail API service instance."""
     creds = None
@@ -49,8 +55,7 @@ def get_gmail_service():
             )
             creds = flow.run_local_server(port=0)
 
-        with open(TOKEN_FILE, "w") as token:
-            token.write(creds.to_json())
+        _save_token(creds.to_json())
 
     return build("gmail", "v1", credentials=creds)
 
@@ -113,7 +118,8 @@ def download_pdf_attachments(service, message_id: str, output_dir: str) -> list[
     parts = _flatten_parts(payload.get("parts", []))
 
     for part in parts:
-        filename = part.get("filename", "")
+        # drop any folder in the name
+        filename = Path(part.get("filename", "")).name
         if not filename.lower().endswith(".pdf"):
             continue
 
