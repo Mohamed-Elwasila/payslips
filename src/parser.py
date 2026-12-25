@@ -11,6 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pdfplumber
+from pdfplumber.utils.exceptions import PdfminerException
 
 
 @dataclass
@@ -35,9 +36,15 @@ class Invoice:
 
 
 def extract_text(pdf_path: str | Path) -> str: # pdf_path can be a string or a Path object
-    """Open a PDF and extract all text from all pages."""
-    with pdfplumber.open(pdf_path) as pdf:
-        pages_text = [page.extract_text() or "" for page in pdf.pages]
+    """Open a PDF and extract all text from all pages.
+
+    Raises ValueError if the file is damaged or is not really a PDF.
+    """
+    try:
+        with pdfplumber.open(pdf_path) as pdf:
+            pages_text = [page.extract_text() or "" for page in pdf.pages]
+    except PdfminerException as exc:
+        raise ValueError(f"Could not read PDF: {exc}") from exc
     return "\n".join(pages_text)
 
 
@@ -103,6 +110,14 @@ def parse_invoice(text: str) -> Invoice:
     deliveries_total = float(
         deliveries_total_match.group(1).replace(",", "")
     )
+
+    # a row was misread
+    rows_total = sum(delivery.total for delivery in deliveries)
+    if abs(rows_total - deliveries_total) >= 0.005:
+        raise ValueError(
+            f"Delivery rows (£{rows_total:.2f}) do not match "
+            f"the deliveries subtotal (£{deliveries_total:.2f})"
+        )
 
     # Adjustments
     adjustments = 0.0

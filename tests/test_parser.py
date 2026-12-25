@@ -99,7 +99,7 @@ def test_parse_multiple_orders_per_day():
     text = SAMPLE_TEXT.replace(
         "Tuesday 17 February 2026 1 £4.51",
         "Tuesday 17 February 2026 5 £22.75",
-    )
+    ).replace("£7.90", "£26.14")
     invoice = parse_invoice(text)
     assert invoice.deliveries[0].orders_delivered == 5
     assert invoice.deliveries[0].total == 22.75
@@ -175,3 +175,26 @@ def test_reversed_invoice_period_is_rejected():
 
     with pytest.raises(ValueError):
         parse_invoice(text)
+
+
+def test_delivery_rows_that_do_not_match_subtotal_are_rejected():
+    text = SAMPLE_TEXT.replace("Deliveries £7.90 £7.90", "Deliveries £100.00 £100.00")
+
+    with pytest.raises(ValueError, match="do not match"):
+        parse_invoice(text)
+
+
+def test_missing_delivery_row_is_rejected():
+    text = SAMPLE_TEXT.replace("Saturday 21 February 2026 1 £3.39\n", "")
+
+    with pytest.raises(ValueError, match="do not match"):
+        parse_invoice(text)
+
+
+def test_many_small_rows_do_not_fail_on_float_rounding():
+    rows = "\n".join("Tuesday 17 February 2026 1 £0.10" for _ in range(30))
+    text = SAMPLE_TEXT.replace(
+        "Tuesday 17 February 2026 1 £4.51\nSaturday 21 February 2026 1 £3.39", rows
+    ).replace("£7.90", "£3.00")
+
+    assert len(parse_invoice(text).deliveries) == 30
