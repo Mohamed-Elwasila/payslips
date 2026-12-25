@@ -7,7 +7,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from pdfminer.pdfparser import PDFSyntaxError
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.db import save_invoice
@@ -147,7 +146,7 @@ def _import_single_path(
     """Parse a single PDF path and save it to the database."""
     try:
         invoice = parse_pdf(pdf_path)
-    except (ValueError, FileNotFoundError, PDFSyntaxError) as exc:
+    except (ValueError, FileNotFoundError) as exc:
         return ImportItemResult(
             source_name=source_name,
             status="error",
@@ -158,7 +157,7 @@ def _import_single_path(
     if archive_root is not None:
         try:
             archived_path = _archive_invoice_pdf(pdf_path, invoice, archive_root)
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return ImportItemResult(
                 source_name=source_name,
                 status="error",
