@@ -73,3 +73,34 @@ def test_expense_only_year_is_selectable(dashboard_db):
     app.sidebar.selectbox[0].select("2025").run()
     assert not app.exception
     assert app.metric[1].value == "£20.00"
+
+
+def add_expense(session, expense_date):
+    db.save_expense(
+        session, expense_date=expense_date, supplier="Test supplier",
+        description="Test expense", category="equipment", amount=20.0,
+    )
+
+
+def test_expense_only_tax_year_is_selectable(dashboard_db):
+    add_invoice(dashboard_db, date(2026, 5, 1))
+    add_expense(dashboard_db, date(2025, 4, 5))  # last day of 2024/2025
+    app = run_dashboard()
+    app.sidebar.radio[0].set_value("Tax Year").run()
+    assert "2024/2025" in app.sidebar.selectbox[0].options
+    app.sidebar.selectbox[0].select("2024/2025").run()
+    assert not app.exception
+    assert app.metric[1].value == "£20.00"
+
+
+@pytest.mark.parametrize("view, option", [
+    ("Calendar Year", "2025"), ("Tax Year", "2025/2026"),
+])
+def test_filters_work_with_expenses_but_no_invoices(dashboard_db, view, option):
+    add_expense(dashboard_db, date(2025, 8, 1))
+    app = run_dashboard()
+    app.sidebar.radio[0].set_value(view).run()
+    assert option in app.sidebar.selectbox[0].options
+    app.sidebar.selectbox[0].select(option).run()
+    assert not app.exception
+    assert app.metric[1].value == "£20.00"
