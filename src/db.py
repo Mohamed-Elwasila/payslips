@@ -32,11 +32,7 @@ load_dotenv()
 
 
 def build_database_url(env=os.environ) -> URL:
-    """Return DATABASE_URL if set, otherwise build it from the POSTGRES_* variables.
-
-    Docker Compose reads the same variables from .env, so the password only
-    has to be changed in one place.
-    """
+    """Use DATABASE_URL, or build it from POSTGRES_*."""
     if env.get("DATABASE_URL"):
         return make_url(env["DATABASE_URL"])
     return URL.create(

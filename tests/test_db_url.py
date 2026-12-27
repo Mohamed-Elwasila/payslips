@@ -1,5 +1,3 @@
-"""The database address is built from the same variables Docker Compose uses."""
-
 from sqlalchemy.engine import make_url
 
 from src.db import build_database_url

@@ -7,7 +7,7 @@ Extract and track earnings from Deliveroo self-billing invoice PDFs.
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env        # then set POSTGRES_PASSWORD
 mkdir -p data                # create it yourself so Docker does not create it as root
 docker compose up -d         # start PostgreSQL and the dashboard
