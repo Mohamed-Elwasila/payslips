@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-payslips}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-payslips}
-    # 127.0.0.1 = reachable from this machine only, not from the network
+    # this machine only
     ports:
       - "127.0.0.1:5432:5432"
     volumes:

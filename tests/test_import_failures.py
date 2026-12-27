@@ -104,3 +104,19 @@ def test_upload_temp_file_removed_after_database_failure(monkeypatch, invoice):
 
     assert len(paths) == 1
     assert not paths[0].exists()
+
+
+def test_unsafe_serial_does_not_stop_next_import(monkeypatch, tmp_path, pdf_paths, invoice):
+    unsafe = SimpleNamespace(
+        serial_number="../../../escape", invoice_date=date(2026, 3, 24), grand_total=10.0
+    )
+    monkeypatch.setattr(importer, "parse_pdf", Mock(side_effect=[unsafe, invoice]))
+    save = Mock(return_value=True)
+    monkeypatch.setattr(importer, "save_invoice", save)
+    session = Mock()
+
+    results = importer.import_pdf_paths(session, pdf_paths, archive_root=tmp_path / "archive")
+
+    assert [result.status for result in results] == ["error", "saved"]
+    assert "Unsafe invoice serial number" in results[0].message
+    save.assert_called_once_with(session, invoice)

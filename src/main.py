@@ -13,8 +13,6 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
-from pdfminer.pdfparser import PDFSyntaxError
-
 from src.importer import import_pdf_paths, summarize_results
 from src.parser import parse_pdf
 
@@ -31,7 +29,7 @@ def print_invoice(pdf_path: str) -> None:
 
     try:
         invoice = parse_pdf(path)
-    except (ValueError, PDFSyntaxError) as e:
+    except ValueError as e:
         print(f"Error parsing {pdf_path}: {e}")
         return
 
@@ -145,9 +143,10 @@ def cmd_summary(args: list[str]) -> None:
     """Show earnings summary from the database."""
     from src.db import (
         get_session, get_summary, get_yearly_total,
-        get_summary_by_tax_year, get_tax_year_total,
+        get_summary_by_tax_year, get_tax_year_total, init_db,
     )
 
+    init_db()
     session = get_session()
 
     try:
@@ -229,7 +228,7 @@ def cmd_fetch(args: list[str]) -> None:
         pdfs = fetch_invoices(output_dir=output_dir, after_date=after_date)
     except FileNotFoundError as e:
         print(f"Error: {e}")
-        return
+        sys.exit(1)
 
     if not pdfs:
         return

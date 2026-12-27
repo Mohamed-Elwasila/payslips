@@ -270,10 +270,12 @@ try:
     expense_total = 0.0
     total_label = "No data yet"
 
-    if all_summary:
+    all_expense_summary = get_expense_summary(session)
+
+    if all_summary or all_expense_summary:
         # Union invoice years with expense years so a year containing only
         # expenses (no invoices) still shows up as a filter option.
-        expense_years = set(r["year"] for r in get_expense_summary(session))
+        expense_years = set(r["year"] for r in all_expense_summary)
         available_years = sorted(set(r["year"] for r in all_summary) | expense_years)
 
         if view_mode == "Calendar Year":
@@ -281,7 +283,7 @@ try:
             if selected_year == "All":
                 income_rows = all_summary
                 income_total = sum(r["total_earned"] for r in income_rows)
-                expense_rows = get_expense_summary(session)
+                expense_rows = all_expense_summary
                 expense_total = get_expense_total(session)
                 category_rows = get_expense_category_summary(session)
                 invoices = get_all_invoices(session)
@@ -297,13 +299,11 @@ try:
                 expenses = get_expenses_by_year(session, selected_year)
                 total_label = str(selected_year)
         else:
-            # Determine which tax years actually have data. Derive this from
-            # the actual invoice dates (not the monthly summary) so the 6
-            # April boundary is honoured precisely instead of treating all
-            # of April as the start of the next tax year.
+            # Exact dates, as the tax year starts on 6 April
+            record_dates = [inv["invoice_date"] for inv in get_all_invoices(session)]
+            record_dates += [exp["expense_date"] for exp in get_expenses(session)]
             tax_year_set = {
-                int(get_invoice_tax_year(inv["invoice_date"])[0].split("/")[0])
-                for inv in get_all_invoices(session)
+                int(get_invoice_tax_year(d)[0].split("/")[0]) for d in record_dates
             }
             tax_years = sorted(tax_year_set, reverse=True)
             tax_year_labels = [f"{y}/{y + 1}" for y in tax_years]
@@ -316,12 +316,7 @@ try:
             category_rows = get_expense_category_summary_by_tax_year(session, start_year)
             invoices = get_invoices_by_tax_year(session, start_year)
             expenses = get_expenses_by_tax_year(session, start_year)
-            total_label = f"Tax Year {selected_label}"
-    else:
-        expenses = get_expenses(session)
-        expense_rows = get_expense_summary(session)
-        expense_total = get_expense_total(session)
-        category_rows = get_expense_category_summary(session)
+            total_label = selected_label
 
     overview_tab, invoices_tab, expenses_tab, imports_tab = st.tabs(
         ["Overview", "Invoices", "Expenses", "Imports"]

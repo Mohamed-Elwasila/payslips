@@ -100,6 +100,16 @@ def test_print_invoice_corrupt_pdf_prints_clean_error(capsys, tmp_path):
     assert "Error parsing" in out
 
 
+def test_cmd_parse_corrupt_pdf_does_not_stop_the_batch(capsys, tmp_path):
+    paths = [tmp_path / "one.pdf", tmp_path / "two.pdf"]
+    for path in paths:
+        path.write_bytes(b"this is not a real pdf file")
+
+    main.cmd_parse([str(path) for path in paths])
+
+    assert capsys.readouterr().out.count("Error parsing") == 2
+
+
 # ---------------------------------------------------------------------------
 # cmd_parse
 # ---------------------------------------------------------------------------
@@ -290,6 +300,7 @@ def test_print_summary_table_without_total_omits_footer(capsys):
 
 def _patch_db_summary(monkeypatch, session=None, **overrides):
     session = session or DummySession()
+    monkeypatch.setattr("src.db.init_db", Mock())
     monkeypatch.setattr("src.db.get_session", Mock(return_value=session))
     monkeypatch.setattr("src.db.get_summary", overrides.get("get_summary", Mock(return_value=[])))
     monkeypatch.setattr(
@@ -313,6 +324,22 @@ def test_cmd_summary_empty_database(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "No invoices found in the database." in out
     assert session.closed is True
+
+
+def test_cmd_summary_on_brand_new_database(monkeypatch, capsys, tmp_path):
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from src import db
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'new.db'}")
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(db, "SessionLocal", sessionmaker(bind=engine))
+
+    main.cmd_summary([])
+
+    assert "No invoices found in the database." in capsys.readouterr().out
+    engine.dispose()
 
 
 def test_cmd_summary_grand_total_from_all_rows(monkeypatch, capsys):
@@ -502,10 +529,11 @@ def test_cmd_fetch_missing_credentials_prints_clean_error(monkeypatch, capsys):
         )),
     )
 
-    main.cmd_fetch([])
+    with pytest.raises(SystemExit) as exc_info:
+        main.cmd_fetch([])
 
-    out = capsys.readouterr().out
-    assert "credentials" in out.lower()
+    assert exc_info.value.code == 1
+    assert "credentials" in capsys.readouterr().out.lower()
 
 
 # ---------------------------------------------------------------------------

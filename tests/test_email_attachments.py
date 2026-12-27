@@ -4,6 +4,9 @@ import base64
 from pathlib import Path
 from unittest.mock import Mock
 
+import pytest
+
+from src import email_fetcher
 from src.email_fetcher import download_pdf_attachments, search_deliveroo_emails
 
 
@@ -69,3 +72,25 @@ def test_same_filename_from_two_messages_is_preserved(tmp_path):
     second = download_pdf_attachments(service, "second", str(tmp_path))
     assert Path(first[0]).read_bytes() == b"first"
     assert Path(second[0]).read_bytes() == b"second"
+
+
+@pytest.mark.parametrize("filename", ["../../escape.pdf", "/tmp/escape.pdf", "a/b/escape.pdf"])
+def test_attachment_filename_cannot_choose_the_folder(tmp_path, filename):
+    service = service_with_parts([{"filename": filename, "body": {"attachmentId": "pdf"}}])
+
+    paths = download_pdf_attachments(service, "message", str(tmp_path))
+
+    assert paths == [str(tmp_path / "message_escape.pdf")]
+    assert Path(paths[0]).read_bytes() == b"invoice bytes"
+
+
+def test_token_file_is_private(monkeypatch, tmp_path):
+    token = tmp_path / "token.json"
+    token.write_text("old")
+    token.chmod(0o644)
+    monkeypatch.setattr(email_fetcher, "TOKEN_FILE", str(token))
+
+    email_fetcher._save_token("new")
+
+    assert token.read_text() == "new"
+    assert token.stat().st_mode & 0o777 == 0o600
